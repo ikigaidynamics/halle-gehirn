@@ -39,6 +39,16 @@ _MANIFEST_PATH = _DATA_DIR / "manifest.yaml"
 _VOKABULAR_PATH = _DATA_DIR / "vokabular.yaml"
 _MANUAL_DIR = _DATA_DIR / "manual"
 
+# Standard-Dokumentsorten (Unterverzeichnisse von data/manual/). Werden immer
+# angeboten — auch wenn die Verzeichnisse auf dem Server (noch) nicht existieren.
+DEFAULT_SORTEN: tuple[str, ...] = (
+    "abschlussarbeiten",
+    "anlagen",
+    "projektberichte",
+    "transfer",
+    "transkripte",
+)
+
 
 # ────────────────────────── Enum-Labels ──────────────────────────
 
@@ -502,9 +512,10 @@ def list_upload_sorten(manual_dir: Path | None = None) -> list[str]:
         Sortierte Liste von Verzeichnisnamen.
     """
     base = manual_dir or _MANUAL_DIR
-    if not base.exists():
-        return []
-    return sorted(d.name for d in base.iterdir() if d.is_dir())
+    sorten = set(DEFAULT_SORTEN)
+    if base.exists():
+        sorten.update(d.name for d in base.iterdir() if d.is_dir())
+    return sorted(sorten)
 
 
 def save_uploaded_file(
@@ -531,7 +542,9 @@ def save_uploaded_file(
     base = manual_dir or _MANUAL_DIR
     target_dir = base / sorte
     if not target_dir.is_dir():
-        raise ValueError(f"Unbekannte Sorte: '{sorte}'")
+        if sorte not in DEFAULT_SORTEN:
+            raise ValueError(f"Unbekannte Sorte: '{sorte}'")
+        target_dir.mkdir(parents=True, exist_ok=True)
 
     target = target_dir / filename
     if target.exists():
